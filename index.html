@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>五行幾何塔防 v1.0 - Five Elements Geometry TD</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        body {
+            background-color: #0c0c0e;
+            color: #e2e8f0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        #game-container {
+            position: relative;
+            width: 1024px;
+            height: 720px;
+            background-color: #131316;
+            border: 4px solid #2d3748;
+            border-radius: 12px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.85);
+        }
+        .screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background-color: #131316; z-index: 10;
+        }
+        .hidden { display: none !important; }
+        
+        /* 選單與關卡 */
+        h1 { font-size: 3.5rem; color: #fff; margin-bottom: 10px; text-shadow: 0 0 15px rgba(0,255,204,0.4); font-weight: 800; }
+        .subtitle { font-size: 1.1rem; color: #a0aec0; margin-bottom: 40px; letter-spacing: 2px; }
+        .btn {
+            padding: 14px 40px; font-size: 1.25rem; background: #2d3748; color: #fff;
+            border: 2px solid #4a5568; border-radius: 6px; cursor: pointer; transition: all 0.2s;
+            font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        .btn:hover { background: #4a5568; border-color: #00ffcc; box-shadow: 0 0 12px rgba(0,255,204,0.3); }
+        
+        .level-grid {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; max-width: 600px; margin-bottom: 30px;
+        }
+        .level-btn {
+            width: 85px; height: 65px; background: #1a202c; border: 2px solid #2d3748; border-radius: 8px;
+            color: #fff; font-size: 1.3rem; font-weight: bold; cursor: pointer; display: flex;
+            align-items: center; justify-content: center; position: relative; transition: all 0.2s;
+        }
+        .level-btn.locked { opacity: 0.25; cursor: not-allowed; background: #151922 !important; color: #4a5568 !important; border-color: #232936 !important; }
+        .level-btn:not(.locked):hover { background: #2d3748; border-color: #00ffcc; color: #00ffcc; }
+        .level-btn.cleared::after {
+            content: "✓"; position: absolute; bottom: 4px; right: 8px; color: #48bb78; font-size: 0.9rem;
+        }
+        
+        .mode-selector { display: flex; gap: 15px; margin-bottom: 20px; }
+        .mode-btn {
+            padding: 10px 22px; font-size: 1rem; background: #1a202c; border: 2px solid #2d3748; color: #a0aec0; cursor: pointer; border-radius: 4px; transition: 0.2s;
+        }
+        .mode-btn.active { border-color: #00ffcc; color: #fff; background: #2d3748; font-weight: bold; box-shadow: 0 0 8px rgba(0,255,204,0.2); }
+        .mode-btn.locked { opacity: 0.3; cursor: not-allowed; }
+
+        /* 主頁面選關專用兌換碼區塊 */
+        .main-promo-wrapper {
+            margin-bottom: 25px; background: #1a1a24; padding: 10px 20px; border: 1px solid #2d3748; border-radius: 6px;
+            display: flex; align-items: center; gap: 12px; width: 450px; justify-content: space-between;
+        }
+        .promo-container { display: flex; gap: 6px; }
+        .promo-input { width: 180px; background: #13131a; border: 1px solid #3a3a4f; border-radius: 4px; color: #fff; padding: 6px 10px; font-size: 0.8rem; }
+        .promo-input:focus { border-color: #00ffcc; outline: none; }
+        .promo-btn { padding: 6px 14px; background: #2d3748; border: 1px solid #4a5568; color: #00ffcc; border-radius: 4px; font-size: 0.8rem; font-weight: bold; cursor: pointer; }
+        .promo-btn:hover { background: #4a5568; }
+
+        /* 頂部資訊 */
+        #top-bar {
+            width: 100%; height: 55px; background: #1a1a24; border-bottom: 2px solid #2d3748;
+            display: flex; align-items: center; justify-content: space-between; padding: 0 20px;
+            font-size: 0.95rem;
+        }
+        .stat-box { display: flex; gap: 24px; align-items: center; }
+        .stat { font-weight: 500; color: #cbd5e0; }
+        .stat span { font-weight: bold; color: #fff; }
+        .gold-val { color: #ecc94b !important; font-size: 1.1rem; }
+        
+        .base-hp-container { display: flex; align-items: center; gap: 10px; }
+        .base-hp-bar-bg { width: 140px; height: 14px; background: #4a5568; border-radius: 10px; overflow: hidden; border: 1px solid #2d3748; }
+        .base-hp-bar-fill { width: 100%; height: 100%; background: #f56565; transition: width 0.3s; }
+
+        .ctrl-btn { padding: 5px 12px; background: #2d3748; border: 1px solid #4a5568; color: #fff; cursor: pointer; border-radius: 4px; font-size: 0.8rem; margin-left: 4px; font-weight: 600;}
+        .ctrl-btn:hover:not(:disabled) { background: #4a5568; border-color: #718096; }
+        .ctrl-btn:disabled { opacity: 0.4; cursor: not-allowed; background: #1a1a24; border-color: #2d3748; color: #718096; }
+
+        /* 遊玩主區域 */
+        #main-playarea { display: flex; width: 1024px; height: 520px; }
+        canvas { background: #0f0f12; display: block; width: 770px; height: 520px; }
+        
+        /* 右側面板 */
+        #right-sidebar {
+            width: 254px; height: 520px; background: #171721; border-left: 2px solid #2d3748;
+            padding: 12px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto;
+        }
+        .sidebar-section {
+            background: #1f1f2e; border: 1px solid #2d3748; border-radius: 6px; padding: 10px;
+        }
+        .sidebar-title { font-size: 0.85rem; font-weight: bold; color: #00ffcc; text-transform: uppercase; margin-bottom: 6px; border-bottom: 1px solid #2d3748; padding-bottom: 4px; display: flex; justify-content: space-between;}
+        .preview-item { font-size: 0.8rem; color: #e2e8f0; margin-bottom: 4px; line-height: 1.4; }
+        .matrix-guide { font-size: 0.75rem; width: 100%; border-collapse: collapse; margin-top: 4px;}
+        .matrix-guide td { padding: 3px 2px; }
+        .elem-tag { padding: 1px 4px; border-radius: 3px; font-weight: bold; font-size: 0.7 her; color: #000; display: inline-block;}
+
+        /* 下操控面板 */
+        #bottom-bar {
+            width: 100%; height: 141px; background: #16161f; border-top: 2px solid #2d3748;
+            display: flex; padding: 10px 15px; gap: 20px;
+        }
+        .shop-section { flex: 7; display: flex; flex-direction: column; gap: 6px; }
+        .shop-row { display: flex; gap: 10px; align-items: center; }
+        .row-label { width: 85px; font-size: 0.8rem; color: #a0aec0; font-weight: bold; }
+        .shop-item {
+            flex: 1; height: 44px; background: #232331; border: 1px solid #3a3a4f; border-radius: 6px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; font-size: 0.8rem; position: relative; transition: all 0.15s; font-weight: 600;
+        }
+        .shop-item:hover:not(.disabled) { background: #2d2d42; border-color: #00ffcc; color: #00ffcc; }
+        .shop-item.disabled { opacity: 0.3; cursor: not-allowed; }
+        .shop-item .cost { color: #ecc94b; font-weight: bold; font-size: 0.7rem; margin-top: 1px; }
+        
+        .inspect-section {
+            flex: 3; background: #1f1f2e; border: 1px solid #2d3748; border-radius: 6px;
+            padding: 10px; display: flex; flex-direction: column; justify-content: space-between; font-size: 0.85rem;
+        }
+        .inspect-title { font-weight: bold; color: #00ffcc; border-bottom: 1px solid #2d3748; padding-bottom: 4px; margin-bottom: 6px;}
+        .inspect-buttons { display: flex; gap: 10px; margin-top: 5px; }
+        .ins-btn { flex: 1; padding: 6px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.75rem; color: #fff;}
+        .up-btn { background: #388e3c; } .up-btn:hover { background: #43a047; }
+        .sell-btn { background: #d32f2f; } .sell-btn:hover { background: #e53935; }
+
+        /* 教學引導遮罩 */
+        #tutorial-mask {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.65); z-index: 100; pointer-events: none;
+        }
+        #tutorial-box {
+            position: absolute; bottom: 160px; left: 50%; transform: translateX(-50%);
+            width: 700px; background: #1a1a2e; border: 3px solid #00ffcc; border-radius: 8px;
+            padding: 18px; z-index: 101; font-size: 0.95rem; line-height: 1.6;
+            box-shadow: 0 0 25px rgba(0,255,204,0.4);
+        }
+        .tut-header { font-weight: bold; color: #00ffcc; font-size: 1.1rem; margin-bottom: 8px; display: flex; justify-content: space-between;}
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- 1. 主選單畫面 -->
+    <div id="menu-screen" class="screen">
+        <h1>五行幾何塔防 <span style="font-size: 1.2rem; vertical-align: super; color: #00ffcc;">v1.0</span></h1>
+        <p class="subtitle">極簡幾何美學 ‧ 策略塔防完整正式版</p>
+        <button class="btn" onclick="switchScreen('level-screen')">進入戰場</button>
+    </div>
+
+    <!-- 2. 關卡選擇畫面 -->
+    <div id="level-screen" class="screen hidden">
+        <h2 style="margin-bottom:15px; font-size:2rem;">選擇挑戰關卡</h2>
+        
+        <!-- 上帝模式兌換碼 -->
+        <div class="main-promo-wrapper">
+            <span style="font-size:0.85rem; color:#a0aec0; font-weight:bold;">系統兌換解鎖碼：</span>
+            <div class="promo-container">
+                <input type="text" id="promo-code-input" class="promo-input" placeholder="請輸入兌換碼..." onkeydown="if(event.key==='Enter') applyPromoCode()">
+                <button class="promo-btn" onclick="applyPromoCode()">激活兌換</button>
+            </div>
+        </div>
+
+        <div class="mode-selector">
+            <button id="mode-easy" class="mode-btn active" onclick="setMode('easy')">簡單模式 (內含教學關)</button>
+            <button id="mode-normal" class="mode-btn" onclick="setMode('normal')">普通模式</button>
+            <button id="mode-hard" class="mode-btn locked" onclick="setMode('hard')">困難模式</button>
+        </div>
+
+        <div class="level-grid" id="level-buttons-container"></div>
+        <button class="btn" style="font-size:1rem; padding:8px 25px;" onclick="switchScreen('menu-screen')">返回首頁</button>
+    </div>
+
+    <!-- 3. 實際遊戲主畫面 -->
+    <div id="game-screen" class="hidden" style="width:100%; height:100%; display:flex; flex-direction:column;">
+        <!-- 上資訊欄 -->
+        <div id="top-bar">
+            <div class="stat-box">
+                <div class="stat">關卡: <span id="ui-level">1</span> [<span id="ui-mode-text" style="color:#00ffcc">簡單</span>]</div>
+                <div class="stat">波次: <span id="ui-wave">0/10</span></div>
+            </div>
+            
+            <!-- 主塔血量 -->
+            <div class="base-hp-container">
+                <div class="stat" style="font-weight:bold;">主塔生命值: <span id="ui-life-text">20/20</span></div>
+                <div class="base-hp-bar-bg">
+                    <div id="ui-life-bar" class="base-hp-bar-fill"></div>
+                </div>
+            </div>
+
+            <div class="stat-box">
+                <div class="stat">資產金幣: <span id="ui-gold" class="gold-val">$450</span> <span id="ui-interest" style="color:#48bb78; font-size:0.8rem; font-weight:bold;"></span></div>
+            </div>
+            <div id="top-ctrls" style="display: flex; align-items: center;">
+                <button class="ctrl-btn" id="btn-speed" onclick="toggleSpeed()">速度: 1x</button>
+                <button class="ctrl-btn" id="btn-pause" onclick="togglePause()">暫停</button>
+                <button class="ctrl-btn" style="background:#742a2a; border-color:#9b2c2c;" onclick="exitToLevels()">退出</button>
+            </div>
+        </div>
+
+        <!-- 主區域 -->
+        <div id="main-playarea">
+            <canvas id="gameCanvas" width="770" height="520"></canvas>
+            
+            <!-- 右側面板 -->
+            <div id="right-sidebar">
+                <div class="sidebar-section">
+                    <div class="sidebar-title"><span>下一波預覽預報</span><span id="side-wave-num" style="color:#ecc94b">W1</span></div>
+                    <div id="preview-content">
+                        <div class="preview-item">數量: <span id="prev-count" style="font-weight:bold; color:#fff;">--</span></div>
+                        <div class="preview-item">主要屬性: <span id="prev-elem" style="font-weight:bold;">--</span></div>
+                        <div class="preview-item">幾何特徵: <span id="prev-type" style="color:#a0aec0;">--</span></div>
+                    </div>
+                </div>
+                
+                <div class="sidebar-section" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <div class="sidebar-title">五行相生相剋核心機制</div>
+                        <div style="font-size:0.75rem; color:#f56565; font-weight:bold; line-height:1.4; margin-bottom:6px;">
+                            【相剋 ➔ 1.5倍傷害】<br>
+                            金 ➔ 木 ➔ 土 ➔ 水 ➔ 火 ➔ 金
+                        </div>
+                        <div style="font-size:0.75rem; color:#48bb78; font-weight:bold; line-height:1.4; margin-bottom:8px;">
+                            【相生 ➔ 0.8倍被吸納】<br>
+                            木 ➔ 火 ➔ 土 ➔ 金 ➔ 水 ➔ 木
+                        </div>
+                        
+                        <div class="sidebar-title" style="margin-top:10px;">屬性外觀與特徵</div>
+                        <table class="matrix-guide">
+                            <tr><td><span class="elem-tag" style="background:#fff;">金</span></td><td style="color:#aaa;">白色 ‧ 高頻輸出</td></tr>
+                            <tr><td><span class="elem-tag" style="background:#4CAF50;">木</span></td><td style="color:#aaa;">綠色 ‧ 追蹤/纏繞</td></tr>
+                            <tr><td><span class="elem-tag" style="background:#2196F3; color:#fff;">水</span></td><td style="color:#aaa;">藍色 ‧ 範圍緩速</td></tr>
+                            <tr><td><span class="elem-tag" style="background:#F44336; color:#fff;">火</span></td><td style="color:#aaa;">紅色 ‧ 持續AOE灼燒</td></tr>
+                            <tr><td><span class="elem-tag" style="background:#FFEB3B;">土</span></td><td style="color:#aaa;">黃色 ‧ 擊退/爆震</td></tr>
+                            <tr><td><span class="elem-tag" style="background:#777; color:#fff;">混沌</span></td><td style="color:#e2e8f0; font-weight:bold;">灰色 ‧ 承受100%</td></tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 下操控面板 -->
+        <div id="bottom-bar">
+            <div class="shop-section">
+                <div class="shop-row" id="row-tier1">
+                    <div class="row-label">圓形(單體):</div>
+                    <div class="shop-item" id="btn-t-1-0" onclick="selectTowerToBuy(1, 0)"><span>金角</span><span class="cost">$100</span></div>
+                    <div class="shop-item" id="btn-t-1-1" onclick="selectTowerToBuy(1, 1)"><span>木靈</span><span class="cost">$100</span></div>
+                    <div class="shop-item" id="btn-t-1-2" onclick="selectTowerToBuy(1, 2)"><span>水滴</span><span class="cost">$100</span></div>
+                    <div class="shop-item" id="btn-t-1-3" onclick="selectTowerToBuy(1, 3)"><span>火苗</span><span class="cost">$100</span></div>
+                    <div class="shop-item" id="btn-t-1-4" onclick="selectTowerToBuy(1, 4)"><span>土石</span><span class="cost">$100</span></div>
+                </div>
+                <div class="shop-row" id="row-tier2">
+                    <div class="row-label">正方(範圍):</div>
+                    <div class="shop-item" id="btn-t-2-0" onclick="selectTowerToBuy(2, 0)"><span>金磚</span><span class="cost">$200</span></div>
+                    <div class="shop-item" id="btn-t-2-1" onclick="selectTowerToBuy(2, 1)"><span>木藤</span><span class="cost">$200</span></div>
+                    <div class="shop-item" id="btn-t-2-2" onclick="selectTowerToBuy(2, 2)"><span>水浪</span><span class="cost">$200</span></div>
+                    <div class="shop-item" id="btn-t-2-3" onclick="selectTier2Fire()"><span>火海</span><span class="cost">$200</span></div>
+                    <div class="shop-item" id="btn-t-2-4" onclick="selectTowerToBuy(2, 4)"><span>土牆</span><span class="cost">$200</span></div>
+                </div>
+                <div class="shop-row" id="row-tier3">
+                    <div class="row-label">三角(穿透):</div>
+                    <div class="shop-item" id="btn-t-3-0" onclick="selectTowerToBuy(3, 0)"><span>金箭</span><span class="cost">$400</span></div>
+                    <div class="shop-item" id="btn-t-3-1" onclick="selectTowerToBuy(3, 1)"><span>木刺</span><span class="cost">$400</span></div>
+                    <div class="shop-item" id="btn-t-3-2" onclick="selectTowerToBuy(3, 2)"><span>水箭</span><span class="cost">$400</span></div>
+                    <div class="shop-item" id="btn-t-3-3" onclick="selectTowerToBuy(3, 3)"><span>火箭</span><span class="cost">$400</span></div>
+                    <div class="shop-item" id="btn-t-3-4" onclick="selectTowerToBuy(3, 4)"><span>土錐</span><span class="cost">$400</span></div>
+                </div>
+            </div>
+
+            <div class="inspect-section">
+                <div id="inspect-content">
+                    <div class="inspect-title">操作提示</div>
+                    <p style="color:#a0aec0; font-size:0.75rem;">點擊地圖選定格子後，可在商店購買對應防禦塔。</p>
+                </div>
+                <div class="inspect-buttons hidden" id="inspect-actions">
+                    <button class="ins-btn up-btn" onclick="upgradeSelectedTower()">升級 <span id="ins-up-cost">$0</span></button>
+                    <button class="ins-btn sell-btn" onclick="sellSelectedTower()">拆除(80%) <span id="ins-sell-val">$0</span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 教學 UI 遮罩 -->
+    <div id="tutorial-mask" class="hidden"></div>
+    <div id="tutorial-box" class="hidden">
+        <div class="tut-header">
+            <span id="tut-title">新手引導</span>
+            <span style="color:#718096; font-size:0.8rem;">預設教學關卡</span>
+        </div>
+        <div id="tut-body" style="color:#e2e8f0; margin-bottom:12px;">教學內容...</div>
+        <div style="text-align:right;">
+            <button class="ctrl-btn" style="background:#00b4d8; border:none; padding:6px 20px; font-size:0.9rem;" id="tut-next-btn" onclick="nextTutorialStep()">明白了 ➔</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==========================================
+// 全域變數與遊戲基礎設定
+// ==========================================
+const CANVAS_W = 770;
+const CANVAS_H = 520;
+const GRID_SIZE = 40; 
+
+const ELEM_NONE = -1; 
+const ELEM_GOLD = 0;  
+const ELEM_WOOD = 1;  
+const ELEM_WATER = 2; 
+const ELEM_FIRE = 3;  
+const ELEM_EARTH = 4; 
+
+const ELEM_NAMES = ["金", "木", "水", "火", "土"];
+const ELEM_COLORS = ["#FFFFFF", "#4CAF50", "#2196F3", "#F44336", "#FFEB3B"];
+const TIER_NAMES = ["", "圓形單體", "正方形範圍", "三角形穿透"];
+
+function createInitialGameState() {
+    return {
+        easyUnlockedLevels: 1,   
+        normalUnlockedLevels: 1, 
+        easyClearedCount: 0,     
+        easyClearedFlags: Array(21).fill(false), 
+        normalClearedFlags: Array(21).fill(false),
+        hardClearedFlags: Array(21).fill(false),
+        isGodMode: false 
+    };
+}
+
+let gameState = createInitialGameState();
+
+// v1.0 獨立正式版儲存 Key
+const SAVE_KEY = "fivetd_save_v1_0";
+
+let currentSelectedMode = 'easy'; 
+let currentLevelNum = 1;
+
+let canvas, ctx;
+let isPaused = false;
+let gameSpeed = 1; 
+let gold = 450; 
+let life = 20;
+let maxLife = 20;
+let currentWave = 0;
+let totalWaves = 10;
+let waveInProgress = false;
+let spawnTimerIntervalId = null; 
+
+let mapPath = [];      
+let mapGrids = [];     
+let towers = [];
+let enemies = [];
+let projectiles = [];
+let particles = [];
+
+let selectedGrid = null; 
+let selectedTower = null;
+
+let isTutorialActive = false;
+let tutorialStep = 0;
+
+function getDamageMultiplier(atkType, defType) {
+    if (defType === ELEM_NONE || atkType === ELEM_NONE) return 1.0;
+    if ((atkType === ELEM_GOLD && defType === ELEM_WOOD) ||
+        (atkType === ELEM_WOOD && defType === ELEM_EARTH) ||
+        (atkType === ELEM_EARTH && defType === ELEM_WATER) ||
+        (atkType === ELEM_WATER && defType === ELEM_FIRE) ||
+        (atkType === ELEM_FIRE && defType === ELEM_GOLD)) {
+        return 1.5;
+    }
+    if ((atkType === ELEM_WOOD && defType === ELEM_FIRE) ||
+        (atkType === ELEM_FIRE && defType === ELEM_EARTH) ||
+        (atkType === ELEM_EARTH && defType === ELEM_GOLD) ||
+        (atkType === ELEM_GOLD && defType === ELEM_WATER) ||
+        (atkType === ELEM_WATER && defType === ELEM_WOOD)) {
+        return 0.8;
+    }
+    return 1.0;
+}
+
+const TOWER_SPECS = {
+    1: { name: ["金角", "木靈", "水滴", "火苗", "土石"], cost: 100, range: 115, damage: 16, attackCooldown: 28, desc: ["高頻速射彈", "追蹤導彈", "附帶緩速25%", "火焰灼燒彈", "高擊退彈"] },
+    2: { name: ["金砖", "木藤", "水浪", "火海", "土墙"], cost: 200, range: 95, damage: 32, attackCooldown: 45, desc: ["範圍爆破", "範圍定身1秒", "範圍大緩速", "地面燃燒AOE", "機率暈眩"] },
+    3: { name: ["金箭", "木刺", "水箭", "火箭", "土錐"], cost: 400, range: 170, damage: 72, attackCooldown: 65, desc: ["全直線穿透", "多段折射穿透", "穿透留下一路緩速", "穿透引爆", "蓄力重擊無視防禦"] }
+};
+
+// ==========================================
+// 地圖生成演算法
+// ==========================================
+function generateLevelPath(levelNum) {
+    let seed = levelNum * 77.7;
+    function random() {
+        let x = Math.sin(seed++) * 10000;
+        return x - Math.floor(x);
+    }
+    let path = [];
+    let startY = 40 + Math.floor(random() * 8) * 40 + 20;
+    path.push({x: 0, y: startY});
+
+    let currentX = 0; let currentY = startY;
+    let segments = 3 + Math.floor(levelNum / 5);
+    let segW = Math.floor((CANVAS_W - 60) / segments);
+
+    for (let i = 0; i < segments; i++) {
+        currentX += segW;
+        let nextY = 60 + Math.floor(random() * 9) * 40;
+        path.push({x: currentX - segW/2, y: currentY});
+        path.push({x: currentX - segW/2, y: nextY});
+        currentY = nextY;
+    }
+    path.push({x: CANVAS_W, y: currentY});
+    return path;
+}
+
+function initMapGrids() {
+    mapGrids = [];
+    let cols = Math.ceil(CANVAS_W / GRID_SIZE);
+    let rows = Math.ceil(CANVAS_H / GRID_SIZE);
+    for(let r=0; r<rows; r++) {
+        mapGrids[r] = [];
+        for(let c=0; c<cols; c++) mapGrids[r][c] = 0;
+    }
+    for(let i=0; i<mapPath.length - 1; i++) {
+        let p1 = mapPath[i]; let p2 = mapPath[i+1];
+        let x1 = Math.min(p1.x, p2.x), x2 = Math.max(p1.x, p2.x);
+        let y1 = Math.min(p1.y, p2.y), y2 = Math.max(p1.y, p2.y);
+        let c1 = Math.floor(x1/GRID_SIZE), c2 = Math.floor(x2/GRID_SIZE);
+        let r1 = Math.floor(y1/GRID_SIZE), r2 = Math.floor(y2/GRID_SIZE);
+        for(let r=r1; r<=r2; r++) {
+            for(let c=c1; c<=c2; c++) {
+                if(mapGrids[r] && mapGrids[r][c] !== undefined) mapGrids[r][c] = 1; 
+            }
+        }
+    }
+}
+
+// ==========================================
+// 敵人控制（v1.0 標準遊戲狀態更新流）
+// ==========================================
+class Enemy {
+    constructor(id, typeIndex, waveNum) {
+        this.id = id; this.typeIndex = typeIndex;
+        if (typeIndex >= 10 && typeIndex <= 19) this.element = ELEM_NONE;
+        else {
+            if (currentLevelNum === 1 && currentSelectedMode === 'easy' && waveNum === 1) {
+                this.element = ELEM_WOOD; 
+            } else {
+                this.element = typeIndex % 5;
+            }
+        }
+
+        let hpMult = 1.0; let spdMult = 1.0;
+        if (currentSelectedMode === 'easy') hpMult = 0.75; 
+        if (currentSelectedMode === 'hard') { hpMult = 1.4; spdMult = 1.2; } 
+
+        let baseHp = (15 + waveNum * 8 + currentLevelNum * 10) * (1 + (this.element === ELEM_NONE ? 0 : this.element * 0.08));
+        if (typeIndex >= 40) baseHp *= 3.0; 
+
+        this.maxHp = Math.floor(baseHp * hpMult);
+        this.hp = this.maxHp;
+        this.speed = (1.3 + (typeIndex % 3) * 0.3) * spdMult;
+        if (typeIndex >= 40) this.speed *= 0.65; 
+
+        this.goldReward = Math.floor((10 + waveNum * 2 + (this.element === ELEM_NONE ? 0 : this.element * 2)) * (currentSelectedMode === 'easy' ? 1.2 : 1.0));
+        this.pathIndex = 0;
+        this.x = mapPath[0].x; this.y = mapPath[0].y;
+        
+        this.slowDuration = 0; this.slowRatio = 0;
+        this.freezeDuration = 0; this.burnDuration = 0; this.burnDamage = 0;
+        this.angle = 0;
+    }
+
+    update() {
+        // 1. 本回合 DOT 傷害與增益結算
+        if (this.burnDuration > 0) {
+            if (this.burnDuration % 10 === 0) this.hp -= this.burnDamage;
+            this.burnDuration--;
+        }
+        if (this.slowDuration > 0) this.slowDuration--;
+
+        // 2. 核心血量檢查（不論處於何種狀態，血量歸零一律回傳 true 進行銷毀，徹底防止屍體卡死）
+        if (this.hp <= 0) return true;
+
+        // 3. 移動邏輯（僅攔截位移，不影響血量與死亡判定）
+        if (this.freezeDuration > 0) {
+            this.freezeDuration--;
+        } else {
+            let curSpd = this.speed;
+            if (this.slowDuration > 0) { curSpd *= (1 - this.slowRatio); }
+            
+            let target = mapPath[this.pathIndex + 1];
+            if (!target) {
+                life--; 
+                createExplosion(this.x, this.y, "#ff0000", 20);
+                return true; 
+            }
+            
+            let dx = target.x - this.x; let dy = target.y - this.y;
+            let dist = Math.sqrt(dx*dx + dy*dy);
+            if (dist <= curSpd) {
+                this.x = target.x; this.y = target.y; this.pathIndex++;
+            } else {
+                this.x += (dx / dist) * curSpd; this.y += (dy / dist) * curSpd;
+            }
+        }
+        
+        this.angle += 0.04;
+        return this.hp <= 0;
+    }
+
+    draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+        let color = this.element === ELEM_NONE ? "#777" : ELEM_COLORS[this.element];
+        ctx.strokeStyle = color; ctx.lineWidth = 3;
+        ctx.fillStyle = "rgba(15,15,20,0.6)";
+
+        let size = this.typeIndex >= 40 ? 22 : 13;
+        ctx.beginPath();
+        if (this.typeIndex < 10) {
+            ctx.rect(-size, -size, size*2, size*2);
+        } else if (this.typeIndex < 20) {
+            ctx.moveTo(0, -size*1.3); ctx.lineTo(size*1.3, 0); ctx.lineTo(0, size*1.3); ctx.lineTo(-size*1.3, 0); ctx.closePath();
+        } else if (this.typeIndex < 30) {
+            ctx.arc(0, 0, size, 0, Math.PI*2);
+        } else {
+            for(let i=0; i<6; i++) { let a = (Math.PI/3) * i; ctx.lineTo(Math.cos(a)*size, Math.sin(a)*size); }
+            ctx.closePath();
+        }
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+
+        // 畫血條
+        let barW = 44; 
+        ctx.fillStyle = "#2d3748"; ctx.fillRect(this.x - barW/2, this.y - 22, barW, 6);
+        ctx.fillStyle = this.element === ELEM_NONE ? "#cbd5e0" : ELEM_COLORS[this.element];
+        let fillW = Math.max(0, this.hp / this.maxHp) * barW;
+        ctx.fillRect(this.x - barW/2, this.y - 22, fillW, 6);
+        
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 9px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${Math.max(0, Math.floor(this.hp))}/${this.maxHp}`, this.x, this.y - 25);
+    }
+}
+
+// ==========================================
+// 防禦塔與子彈類別
+// ==========================================
+class Tower {
+    constructor(gridX, gridY, tier, element) {
+        this.gridX = gridX; this.gridY = gridY;
+        this.x = gridX * GRID_SIZE + GRID_SIZE/2; this.y = gridY * GRID_SIZE + GRID_SIZE/2;
+        this.tier = tier; this.element = element; this.level = 1;
+        let spec = TOWER_SPECS[tier];
+        this.name = spec.name[element]; this.baseRange = spec.range; this.baseDamage = spec.damage;
+        this.cooldownMax = spec.attackCooldown; this.cooldown = 0; this.totalInvestedGold = spec.cost;
+    }
+    get range() { return this.baseRange * (1 + (this.level - 1) * 0.15); }
+    get damage() { return Math.floor(this.baseDamage * Math.pow(1.5, this.level - 1)); }
+    get upgradeCost() { return Math.floor(TOWER_SPECS[this.tier].cost * Math.pow(1.5, this.level)); }
+
+    update() {
+        if (this.cooldown > 0) this.cooldown--;
+        if (this.cooldown <= 0) {
+            let target = null; let minDist = this.range;
+            for (let e of enemies) {
+                let dist = Math.sqrt((e.x - this.x)**2 + (e.y - this.y)**2);
+                if (dist < minDist) { minDist = dist; target = e; }
+            }
+            if (target) { this.fire(target); this.cooldown = this.cooldownMax; }
+        }
+    }
+    fire(target) {
+        if (this.tier === 1) projectiles.push(new Projectile(this, target, this.damage));
+        else if (this.tier === 2) projectiles.push(new Projectile(this, target, this.damage, true));
+        else if (this.tier === 3) {
+            let angle = Math.atan2(target.y - this.y, target.x - this.x);
+            projectiles.push(new Projectile(this, null, this.damage, false, true, angle));
+        }
+    }
+    draw() {
+        ctx.save(); ctx.translate(this.x, this.y);
+        ctx.fillRect(-GRID_SIZE/2+2, -GRID_SIZE/2+2, GRID_SIZE-4, GRID_SIZE-4);
+        ctx.strokeStyle = ELEM_COLORS[this.element]; ctx.lineWidth = 3;
+        ctx.beginPath(); let r = 13;
+        if (this.tier === 1) ctx.arc(0, 0, r, 0, Math.PI*2);
+        else if (this.tier === 2) ctx.rect(-r, -r, r*2, r*2);
+        else if (this.tier === 3) { ctx.moveTo(0, -r); ctx.lineTo(r, r); ctx.lineTo(-r, r); ctx.closePath(); }
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        for(let i=0; i<this.level; i++) ctx.fillRect(-10 + i*5, 11, 3, 3);
+        ctx.restore();
+    }
+}
+
+class Projectile {
+    constructor(source, target, damage, isAoe=false, isLaser=false, angle=0) {
+        this.source = source; this.target = target; this.element = source.element;
+        this.damage = damage; this.isAoe = isAoe; this.isLaser = isLaser;
+        this.x = source.x; this.y = source.y; this.speed = 8;
+        if (isLaser) { this.angle = angle; this.life = 12; this.executeLaserDamage(); }
+        this.isTracking = (source.tier === 1 && source.element === ELEM_WOOD);
+        this.targetX = target ? target.x : 0; this.targetY = target ? target.y : 0;
+    }
+    executeLaserDamage() {
+        let lx = Math.cos(this.angle); let ly = Math.sin(this.angle);
+        for (let e of enemies) {
+            let vX = e.x - this.x; let vY = e.y - this.y;
+            let dot = vX * lx + vY * ly; if (dot < 0) continue;
+            let pDist = Math.sqrt((e.x - (this.x + lx * dot))**2 + (e.y - (this.y + ly * dot))**2);
+            if (pDist < 24) { this.dealDamage(e); if (this.element === ELEM_WATER) { e.slowDuration = 50; e.slowRatio = 0.35; } }
+        }
+    }
+    update() {
+        if (this.isLaser) return --this.life <= 0;
+        if (this.isTracking && enemies.includes(this.target)) { this.targetX = this.target.x; this.targetY = this.target.y; }
+        let dx = this.targetX - this.x; let dy = this.targetY - this.y;
+        let dist = Math.sqrt(dx*dx + dy*dy);
+        if (dist <= this.speed) { this.hit(); return true; }
+        this.x += (dx / dist) * this.speed; this.y += (dy / dist) * this.speed;
+        return false;
+    }
+    hit() {
+        if (this.isAoe) {
+            createExplosion(this.x, this.y, ELEM_COLORS[this.element], 30);
+            for (let e of enemies) {
+                if (Math.sqrt((e.x - this.x)**2 + (e.y - this.y)**2) <= 65) {
+                    this.dealDamage(e);
+                    if (this.element === ELEM_WATER) { e.slowDuration = 80; e.slowRatio = 0.45; }
+                    if (this.element === ELEM_WOOD) e.freezeDuration = 35;
+                }
+            }
+        } else if (enemies.includes(this.target)) {
+            this.dealDamage(this.target);
+            if (this.element === ELEM_WATER) { this.target.slowDuration = 50; this.target.slowRatio = 0.25; }
+            if (this.element === ELEM_EARTH) {
+                this.target.pathIndex = Math.max(0, this.target.pathIndex - 1);
+                this.target.x = mapPath[this.target.pathIndex].x; this.target.y = mapPath[this.target.pathIndex].y;
+            }
+        }
+    }
+    dealDamage(enemy) {
+        let mult = getDamageMultiplier(this.element, enemy.element);
+        enemy.hp -= Math.floor(this.damage * mult);
+        createExplosion(enemy.x, enemy.y, ELEM_COLORS[this.element], 3);
+    }
+    draw() {
+        ctx.save();
+        if (this.isLaser) {
+            ctx.strokeStyle = ELEM_COLORS[this.element]; ctx.lineWidth = Math.max(1, this.life / 3);
+            ctx.beginPath(); ctx.moveTo(this.x, this.y); ctx.lineTo(this.x + Math.cos(this.angle)*900, this.y + Math.sin(this.angle)*900); ctx.stroke();
+        } else {
+            ctx.fillStyle = ELEM_COLORS[this.element]; ctx.beginPath(); ctx.arc(this.x, this.y, 4, 0, Math.PI*2); ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+
+function createExplosion(x, y, color, count) {
+    for(let i=0; i<count; i++) particles.push({ x: x, y: y, vx: (Math.random()-0.5)*5, vy: (Math.random()-0.5)*5, life: 15+Math.random()*15, color: color });
+}
+
+// ==========================================
+// 預覽與出怪系統
+// ==========================================
+function getWaveConfig(waveNum) {
+    let count = 8 + waveNum * 3;
+    let mainElem = ELEM_NAMES[waveNum % 5] + "屬性";
+    if (currentLevelNum === 1 && currentSelectedMode === 'easy' && waveNum === 1) {
+        mainElem = "【木屬性】";
+    }
+    let feature = "基礎幾何體";
+    if (waveNum === totalWaves) { count = 1; mainElem = ELEM_NAMES[(currentLevelNum % 5)] + "屬性"; feature = "【巨型 BOSS 幾何體】"; }
+    else if (waveNum >= 4 && waveNum <= 6) { if (!(currentLevelNum === 1 && currentSelectedMode === 'easy' && waveNum === 1)) { mainElem = "【混沌無屬性】"; } feature = "灰色幾何 (不受剋制)"; }
+    else if (waveNum > 6) { mainElem = "混合屬性"; feature = "高速 / 圓形分裂體"; }
+    return { count, mainElem, feature };
+}
+
+function updateNextWavePreview() {
+    let nxt = currentWave + 1;
+    if (nxt > totalWaves) {
+        document.getElementById("side-wave-num").innerText = "已派發完畢";
+        document.getElementById("prev-count").innerText = "--"; document.getElementById("prev-elem").innerText = "--"; document.getElementById("prev-type").innerText = "--";
+        return;
+    }
+    let conf = getWaveConfig(nxt);
+    document.getElementById("side-wave-num").innerText = "W" + nxt;
+    document.getElementById("prev-count").innerText = conf.count + " 隻幾何體";
+    document.getElementById("prev-elem").innerText = conf.mainElem;
+    document.getElementById("prev-elem").style.color = conf.mainElem.includes("混沌") ? "#999" : (conf.mainElem.includes("混合") ? "#e2e8f0" : "#00ffcc");
+    document.getElementById("prev-type").innerText = conf.feature;
+}
+
+function executeWaveStartEconomy() {
+    let interest = Math.floor(gold / 100) * 10; 
+    if (interest > 50) interest = 50;
+    if (interest > 0) {
+        gold += interest;
+        let intUi = document.getElementById("ui-interest");
+        intUi.innerText = `(利息 +$${interest})`; 
+        setTimeout(() => { intUi.innerText = ""; }, 3000);
+    }
+    updateUI();
+}
+
+function startNextWave() {
+    if (waveInProgress) return;
+    if (isTutorialActive && tutorialStep !== 3) { alert("請先按照教學引導面板指示操作！"); return; }
+    
+    let wBtn = document.getElementById("btn-next-wave");
+    if(wBtn) { wBtn.disabled = true; wBtn.innerText = "出怪中..."; }
+
+    currentWave++;
+    if (currentWave > totalWaves) { handleLevelVictory(); return; }
+    
+    executeWaveStartEconomy();
+    waveInProgress = true;
+    updateUI();
+
+    let conf = getWaveConfig(currentWave);
+    let spawnCount = conf.count; let spawnIndex = 0;
+
+    if(spawnTimerIntervalId) clearInterval(spawnTimerIntervalId);
+
+    spawnTimerIntervalId = setInterval(() => {
+        if (isPaused) return;
+        let tIndex = currentWave % 10;
+        if (currentWave >= 4 && currentWave <= 6) tIndex = 11; 
+        if (currentWave === totalWaves) tIndex = 40; 
+
+        enemies.push(new Enemy(spawnIndex, tIndex, currentWave));
+        spawnIndex++;
+        if (spawnIndex >= spawnCount) {
+            clearInterval(spawnTimerIntervalId);
+            spawnTimerIntervalId = null;
+        }
+    }, 700 / gameSpeed);
+
+    if(isTutorialActive && tutorialStep === 3) nextTutorialStep();
+}
+
+function executeWaveEndEconomy() {
+    waveInProgress = false;
+    let wBtn = document.getElementById("btn-next-wave");
+    if(wBtn) { wBtn.disabled = false; wBtn.innerText = "▶ 發動下一波"; }
+    updateUI(); updateNextWavePreview();
+}
+
+function applyPromoCode() {
+    let inputEl = document.getElementById("promo-code-input");
+    let code = inputEl.value.trim().toLowerCase();
+    if (code === "godmode") {
+        gameState.isGodMode = true;
+        gameState.easyUnlockedLevels = 20;
+        gameState.normalUnlockedLevels = 20;
+        for (let i = 1; i <= 20; i++) {
+            gameState.easyClearedFlags[i] = true;
+            gameState.normalClearedFlags[i] = true;
+            gameState.hardClearedFlags[i] = true;
+        }
+        gameState.easyClearedCount = 20;
+        localStorage.setItem(SAVE_KEY, JSON.stringify(gameState));
+        alert("【上帝模式啟動】全關卡與所有難度完全解鎖！您可以任意點選挑戰！");
+        inputEl.value = "";
+        renderLevelButtons();
+    } else {
+        alert("無效的兌換碼，請重新輸入。");
+    }
+}
+
+function checkAndInitTutorial() {
+    if (currentLevelNum === 1 && currentSelectedMode === 'easy' && !gameState.isGodMode) {
+        isTutorialActive = true; tutorialStep = 1; isPaused = true;
+        document.getElementById("tutorial-mask").classList.remove("hidden");
+        document.getElementById("tutorial-box").classList.remove("hidden");
+        setTutorialText();
+    } else {
+        closeTutorial();
+    }
+}
+
+function setTutorialText() {
+    let b = document.getElementById("tut-body"); let t = document.getElementById("tut-title");
+    switch(tutorialStep) {
+        case 1:
+            t.innerText = "預設教學關 (1/4) - 觀察幾何路線與主塔";
+            b.innerHTML = `歡迎來到簡單模式第1關！<br>1. 畫面中央的<b>青色光軌</b>就是敵人的進軍路徑。<br>2. 頂部中央為<b>【主塔生命值】</b>。當幾何怪物突破終點時主塔就會扣血！<br>3. 請在路徑外任意選取一處<b>暗色格子點擊</b>以選中基地點。`;
+            break;
+        case 2:
+            t.innerText = "預設教學關 (2/4) - 建造克制屬性塔";
+            b.innerHTML = `選中格子後，請看下方商店。開局已提供大幅調增的 <b>$450 資金</b>！<br>請點選第一排圓形單體的第一個，部署一座 <b>【金角防禦塔】</b> ($100)。`;
+            break;
+        case 3:
+            t.innerText = "預設教學關 (3/4) - 查看預報並發動攻擊";
+            b.innerHTML = `下一波(W1)有 11 隻<b>【木屬性】</b>幾何怪。<br>五行相剋中：<b>金剋木</b>！你的金角防禦塔可以造成 1.5倍致命傷害！請點擊右上角<b>【▶ 發動下一波】</b>按鈕開戰！`;
+            isPaused = false; 
+            break;
+        case 4:
+            t.innerText = "預設教學關 (4/4) - 歡迎來到 v1.0 完整版";
+            b.innerHTML = `教學完成！在此版本中：<br>1. <b>【完美核心】</b>：優化了木藤定身下的死亡判定流，畫面與邏輯更乾淨流暢。<br>2. <b>【完整版權限】</b>：啟用全新的儲存系統快取。<br>祝你順利通關所有模式，登上五行頂峰！`;
+            break;
+    }
+}
+
+function nextTutorialStep() {
+    if(tutorialStep === 1 && !selectedGrid) { alert("請先點擊選取地圖上的空白格子！"); return; }
+    if(tutorialStep === 2) {
+        let hasGoldTower = towers.some(t => t.gridX === selectedGrid.x && t.gridY === selectedGrid.y && t.element === ELEM_GOLD);
+        if (!hasGoldTower || towers.length === 0) { alert("請在下方商店購買一座【金角】防禦塔！"); return; }
+    }
+    tutorialStep++;
+    if (tutorialStep > 4) closeTutorial(); else setTutorialText();
+}
+
+function closeTutorial() {
+    isTutorialActive = false;
+    document.getElementById("tutorial-mask").classList.add("hidden");
+    document.getElementById("tutorial-box").classList.add("hidden");
+}
+
+function clearAllGameGarbage() {
+    isPaused = true;
+    if(spawnTimerIntervalId) { clearInterval(spawnTimerIntervalId); spawnTimerIntervalId = null; }
+    enemies = []; towers = []; projectiles = []; particles = []; selectedGrid = null; selectedTower = null;
+    let wBtn = document.getElementById("btn-next-wave");
+    if(wBtn) { wBtn.disabled = false; wBtn.innerText = "▶ 發動下一波"; }
+}
+
+function startGame(levelNum) {
+    clearAllGameGarbage();
+    currentLevelNum = levelNum; 
+    switchScreen('game-screen');
+    
+    gold = 450; life = 20; currentWave = 0; waveInProgress = false; isPaused = false; gameSpeed = 1;
+    mapPath = generateLevelPath(levelNum); initMapGrids();
+    
+    document.getElementById("row-tier2").style.opacity = (levelNum >= 5 || gameState.isGodMode) ? "1" : "0.15";
+    document.getElementById("row-tier3").style.opacity = (levelNum >= 10 || gameState.isGodMode) ? "1" : "0.15";
+    document.getElementById("btn-speed").innerText = "速度: 1x";
+    document.getElementById("btn-pause").innerText = "暫停";
+
+    updateUI(); updateNextWavePreview(); checkAndInitTutorial();
+    canvas = document.getElementById("gameCanvas"); ctx = canvas.getContext("2d");
+}
+
+function exitToLevels() {
+    isPaused = true;
+    if(confirm("確定結束並退出當前關卡？")) {
+        clearAllGameGarbage(); 
+        switchScreen('level-screen');
+    } else {
+        if(!isTutorialActive) isPaused = false;
+    }
+}
+
+function switchScreen(screenId) {
+    document.getElementById("menu-screen").classList.add("hidden");
+    document.getElementById("level-screen").classList.add("hidden");
+    document.getElementById("game-screen").classList.add("hidden");
+    document.getElementById(screenId).classList.remove("hidden");
+    if (screenId === 'level-screen') renderLevelButtons();
+}
+
+function setMode(mode) {
+    if (!gameState.isGodMode) {
+        if (mode === 'normal' && !gameState.easyClearedFlags[10]) {
+            alert("未達開啟條件：必須先通過【簡單模式第 10 關】方能解鎖普通模式！"); return;
+        }
+        if (mode === 'hard' && gameState.easyClearedCount < 20) {
+            alert("必須解鎖：先通過 20 關簡單模式後開放！"); return;
+        }
+    }
+    currentSelectedMode = mode;
+    document.getElementById("mode-easy").classList.remove("active");
+    document.getElementById("mode-normal").classList.remove("active");
+    document.getElementById("mode-hard").classList.remove("active");
+    document.getElementById("mode-" + mode).classList.add("active");
+    renderLevelButtons();
+}
+
+function renderLevelButtons() {
+    let container = document.getElementById("level-buttons-container"); container.innerHTML = "";
+    let easyTotal = 0;
+    for(let i=1; i<=20; i++) if(gameState.easyClearedFlags[i]) easyTotal++;
+    gameState.easyClearedCount = easyTotal;
+    
+    let hardBtn = document.getElementById("mode-hard");
+    if(easyTotal >= 20 || gameState.isGodMode) { hardBtn.classList.remove("locked"); hardBtn.innerText = "困難模式"; }
+    else { hardBtn.classList.add("locked"); hardBtn.innerText = `困難 (${easyTotal}/20解鎖)`; }
+
+    let normalBtn = document.getElementById("mode-normal");
+    if(gameState.easyClearedFlags[10] || gameState.isGodMode) normalBtn.classList.remove("locked");
+    else normalBtn.classList.add("locked");
+
+    for (let i = 1; i <= 20; i++) {
+        let btn = document.createElement("button"); btn.className = "level-btn"; btn.innerText = i;
+        let isLocked = false;
+        
+        if (!gameState.isGodMode) {
+            if (currentSelectedMode === 'easy') { if (i > gameState.easyUnlockedLevels) isLocked = true; }
+            else if (currentSelectedMode === 'normal') { if (i > gameState.normalUnlockedLevels) isLocked = true; }
+            else if (currentSelectedMode === 'hard') { if (easyTotal < 20) isLocked = true; }
+        }
+
+        if (isLocked) {
+            btn.classList.add("locked");
+        } else {
+            if(gameState.easyClearedFlags[i] && currentSelectedMode === 'easy') btn.classList.add("cleared");
+            if(gameState.normalClearedFlags[i] && currentSelectedMode === 'normal') btn.classList.add("cleared");
+            if(gameState.hardClearedFlags[i] && currentSelectedMode === 'hard') btn.classList.add("cleared");
+            btn.onclick = () => startGame(i);
+        }
+        container.appendChild(btn);
+    }
+}
+
+function togglePause() { isPaused = !isPaused; document.getElementById("btn-pause").innerText = isPaused ? "繼續" : "暫停"; }
+function toggleSpeed() {
+    gameSpeed = gameSpeed === 1 ? 2 : (gameSpeed === 2 ? 3 : 1);
+    document.getElementById("btn-speed").innerText = `速度: ${gameSpeed}x`;
+}
+
+function gameLoop() {
+    if (!isPaused && !document.getElementById("game-screen").classList.contains("hidden")) {
+        for (let s = 0; s < gameSpeed; s++) {
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                if (enemies[i].update()) {
+                    if (enemies[i].hp <= 0) { gold += enemies[i].goldReward; updateUI(); }
+                    enemies.splice(i, 1);
+                }
+            }
+            for (let t of towers) t.update();
+            for (let i = projectiles.length - 1; i >= 0; i--) if (projectiles[i].update()) projectiles.splice(i, 1);
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].x += particles[i].vx; particles[i].y += particles[i].vy;
+                if (--particles[i].life <= 0) particles.splice(i, 1);
+            }
+            if (waveInProgress && enemies.length === 0 && spawnTimerIntervalId === null) executeWaveEndEconomy();
+            if (life <= 0) { handleGameOver(); break; }
+        }
+    }
+    renderCanvas();
+    requestAnimationFrame(gameLoop);
+}
+
+function renderCanvas() {
+    if (!ctx) return; ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    ctx.strokeStyle = "#16161f"; ctx.lineWidth = 1;
+    for(let x=0; x<CANVAS_W; x+=GRID_SIZE) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, CANVAS_H); ctx.stroke(); }
+    for(let y=0; y<CANVAS_H; y+=GRID_SIZE) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(CANVAS_W, y); ctx.stroke(); }
+
+    ctx.strokeStyle = "rgba(0, 255, 204, 0.12)"; ctx.lineWidth = 24; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(mapPath[0].x, mapPath[0].y);
+    for(let i=1; i<mapPath.length; i++) ctx.lineTo(mapPath[i].x, mapPath[i].y);
+    ctx.stroke(); ctx.strokeStyle = "#00ffcc"; ctx.lineWidth = 2; ctx.stroke();
+
+    if (selectedGrid) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.06)"; ctx.fillRect(selectedGrid.x * GRID_SIZE, selectedGrid.y * GRID_SIZE, GRID_SIZE, GRID_SIZE);
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1; ctx.strokeRect(selectedGrid.x * GRID_SIZE, selectedGrid.y * GRID_SIZE, GRID_SIZE, GRID_SIZE);
+    }
+    if (selectedTower) {
+        ctx.beginPath(); ctx.arc(selectedTower.x, selectedTower.y, selectedTower.range, 0, Math.PI*2);
+        ctx.fillStyle = "rgba(0, 255, 204, 0.03)"; ctx.fill();
+        ctx.strokeStyle = "rgba(0, 255, 204, 0.25)"; ctx.lineWidth = 1; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    for (let t of towers) t.draw();
+    for (let e of enemies) e.draw();
+    for (let p of projectiles) p.draw();
+    for (let p of particles) { ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, 2, 2); }
+}
+
+function updateUI() {
+    document.getElementById("ui-level").innerText = currentLevelNum;
+    let mText = currentSelectedMode === 'easy' ? "簡單" : (currentSelectedMode === 'hard' ? "困難" : "普通");
+    document.getElementById("ui-mode-text").innerText = mText;
+    document.getElementById("ui-wave").innerText = `${currentWave}/${totalWaves}`;
+    document.getElementById("ui-gold").innerText = `$${gold}`;
+    document.getElementById("ui-life-text").innerText = `${life}/${maxLife}`;
+    document.getElementById("ui-life-bar").style.width = Math.max(0, (life / maxLife) * 100) + "%";
+
+    for(let t=1; t<=3; t++) {
+        for(let e=0; e<5; e++) {
+            let btn = document.getElementById(`btn-t-${t}-${e}`);
+            if(btn) {
+                if(gold < TOWER_SPECS[t].cost) btn.classList.add("disabled");
+                else btn.classList.remove("disabled");
+            }
+        }
+    }
+}
+
+function handleCanvasClick(e) {
+    let rect = canvas.getBoundingClientRect();
+    let gX = Math.floor((e.clientX - rect.left) / GRID_SIZE);
+    let gY = Math.floor((e.clientY - rect.top) / GRID_SIZE);
+    if (gX >= Math.ceil(CANVAS_W/GRID_SIZE) || gY >= Math.ceil(CANVAS_H/GRID_SIZE)) return;
+
+    selectedGrid = { x: gX, y: gY };
+    let found = towers.find(t => t.gridX === gX && t.gridY === gY);
+    if (found) {
+        selectedTower = found; showTowerInspect(found);
+    } else {
+        selectedTower = null;
+        if(mapGrids[gY] && mapGrids[gY][gX] === 1) {
+            document.getElementById("inspect-content").innerHTML = `<div class="inspect-title" style="color:#f56565;">此處為幾何路徑</div><p>不可建塔。</p>`;
+            document.getElementById("inspect-actions").classList.add("hidden");
+        } else {
+            document.getElementById("inspect-content").innerHTML = `<div class="inspect-title">基地空地 (X:${gX}, Y:${gY})</div><p>請從商店點選防禦塔放置。</p>`;
+            document.getElementById("inspect-actions").classList.add("hidden");
+        }
+    }
+    if(isTutorialActive && tutorialStep === 1 && !found && mapGrids[gY][gX] !== 1) nextTutorialStep();
+}
+
+function selectTowerToBuy(tier, element) {
+    if (!gameState.isGodMode) {
+        if (tier === 2 && currentLevelNum < 5) { alert("第 5 關開放正方形防禦塔！"); return; }
+        if (tier === 3 && currentLevelNum < 10) { alert("第 10 關開放三角形防禦塔！"); return; }
+    }
+    if (!selectedGrid || mapGrids[selectedGrid.y][selectedGrid.x] === 1) { alert("請先選定一個基地網格！"); return; }
+    if (towers.some(t => t.gridX === selectedGrid.x && t.gridY === selectedGrid.y)) return;
+
+    if (isTutorialActive && tutorialStep === 2) {
+        if (!(tier === 1 && element === ELEM_GOLD)) { alert("教學提示：請購買【金角防禦塔】來克制第一波木屬性幾何體！"); return; }
+    }
+
+    let spec = TOWER_SPECS[tier];
+    if (gold < spec.cost) { alert("資金不足！"); return; }
+
+    gold -= spec.cost;
+    let nt = new Tower(selectedGrid.x, selectedGrid.y, tier, element);
+    towers.push(nt); selectedTower = nt;
+    showTowerInspect(nt); updateUI();
+
+    if(isTutorialActive && tutorialStep === 2 && element === ELEM_GOLD) nextTutorialStep();
+}
+
+function selectTier2Fire() { selectTowerToBuy(2, 3); }
+
+function showTowerInspect(tower) {
+    let container = document.getElementById("inspect-content");
+    container.innerHTML = `
+        <div class="inspect-title" style="color:${ELEM_COLORS[tower.element]}">${tower.name} (Lv.${tower.level})</div>
+        <p>屬性: <b>${ELEM_NAMES[tower.element]}行</b> (${TIER_NAMES[tower.tier]})</p>
+        <p>傷害: <span style="color:#ecc94b">${tower.damage}</span> | 射程: ${Math.floor(tower.range)}</p>
+    `;
+    document.getElementById("ins-up-cost").innerText = tower.level >= 5 ? "MAX" : `$${tower.upgradeCost}`;
+    document.getElementById("ins-sell-val").innerText = `+$${Math.floor(tower.totalInvestedGold * 0.8)}`;
+    document.getElementById("inspect-actions").classList.remove("hidden");
+}
+
+function upgradeSelectedTower() {
+    if (!selectedTower || selectedTower.level >= 5) return;
+    let cost = selectedTower.upgradeCost; if (gold < cost) return;
+    gold -= cost; selectedTower.level++; selectedTower.totalInvestedGold += cost;
+    showTowerInspect(selectedTower); updateUI();
+}
+
+function sellSelectedTower() {
+    if (!selectedTower) return;
+    let refund = Math.floor(selectedTower.totalInvestedGold * 0.8);
+    gold += refund; towers = towers.filter(t => t !== selectedTower);
+    selectedTower = null; selectedGrid = null;
+    document.getElementById("inspect-content").innerHTML = `<div class="inspect-title">已回收</div><p>返還 80% 資金: +$${refund}</p>`;
+    document.getElementById("inspect-actions").classList.add("hidden"); updateUI();
+}
+
+function handleGameOver() {
+    clearAllGameGarbage(); alert(`【主塔失守】敗於第 ${currentLevelNum} 關。`); switchScreen('level-screen');
+}
+
+function handleLevelVictory() {
+    clearAllGameGarbage(); alert(`【大捷】成功通過第 ${currentLevelNum} 關！`);
+    if (currentSelectedMode === 'easy') {
+        gameState.easyClearedFlags[currentLevelNum] = true;
+        if (currentLevelNum === gameState.easyUnlockedLevels && gameState.easyUnlockedLevels < 20) gameState.easyUnlockedLevels++;
+    }
+    if (currentSelectedMode === 'normal') {
+        gameState.normalClearedFlags[currentLevelNum] = true;
+        if (currentLevelNum === gameState.normalUnlockedLevels && gameState.normalUnlockedLevels < 20) gameState.normalUnlockedLevels++;
+    }
+    if (currentSelectedMode === 'hard') gameState.hardClearedFlags[currentLevelNum] = true;
+    
+    localStorage.setItem(SAVE_KEY, JSON.stringify(gameState));
+    switchScreen('level-screen');
+}
+
+// 頂層安全加載初始化
+window.onload = () => {
+    document.getElementById("gameCanvas").addEventListener("mousedown", handleCanvasClick);
+    
+    let nextBtn = document.createElement("button");
+    nextBtn.className = "ctrl-btn"; nextBtn.id = "btn-next-wave";
+    nextBtn.style.background = "#dd6b20"; nextBtn.style.borderColor = "#c05621";
+    nextBtn.innerText = "▶ 發動下一波";
+    nextBtn.onclick = () => startNextWave();
+    document.getElementById("top-bar").appendChild(nextBtn);
+    
+    if(localStorage.getItem(SAVE_KEY)) {
+        try { 
+            let savedData = JSON.parse(localStorage.getItem(SAVE_KEY));
+            if (savedData && savedData.isGodMode === true) {
+                gameState = createInitialGameState(); 
+            } else if (savedData) {
+                if(savedData.easyUnlockedLevels) gameState.easyUnlockedLevels = savedData.easyUnlockedLevels;
+                if(savedData.normalUnlockedLevels) gameState.normalUnlockedLevels = savedData.normalUnlockedLevels;
+                if(savedData.easyClearedFlags) gameState.easyClearedFlags = savedData.easyClearedFlags;
+                if(savedData.normalClearedFlags) gameState.normalClearedFlags = savedData.normalClearedFlags;
+                if(savedData.hardClearedFlags) gameState.hardClearedFlags = savedData.hardClearedFlags;
+            }
+        } catch(e) {
+            gameState = createInitialGameState();
+        }
+    }
+
+    renderLevelButtons();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
